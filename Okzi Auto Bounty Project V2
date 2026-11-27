@@ -1,0 +1,389 @@
+-- Okzi Auto Bounty (v 1.0, Premium): LocalScript. Loading screen + Main / Settings / Sever / Misc / Theme + HUD.
+-- Main / Settings / Sever / Misc pages are empty placeholders: put your existing code inside them.
+-- Anything you want to follow the theme: Theme.Register(instance, "BackgroundColor3" or "TextColor3" or "Color")
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+
+local THEMES = {
+	{"Default",  Color3.fromRGB(255,255,255), Color3.fromRGB(138,138,138)},
+	{"Blue",     Color3.fromRGB(59,130,246),  Color3.fromRGB(6,182,212)},
+	{"Red",      Color3.fromRGB(255,42,61),   Color3.fromRGB(255,106,61)},
+	{"Green",    Color3.fromRGB(57,255,106),  Color3.fromRGB(0,224,160)},
+	{"Galaxy",   Color3.fromRGB(139,92,246),  Color3.fromRGB(236,72,153)},
+	{"Crimson",  Color3.fromRGB(176,16,47),   Color3.fromRGB(92,10,28)},
+	{"Ocean",    Color3.fromRGB(14,165,233),  Color3.fromRGB(11,61,145)},
+	{"Midnight", Color3.fromRGB(106,124,255), Color3.fromRGB(28,36,82)},
+	{"Violet",   Color3.fromRGB(192,132,252), Color3.fromRGB(99,102,241)},
+	{"Amber",    Color3.fromRGB(255,176,32),  Color3.fromRGB(255,106,0)},
+}
+
+local TEXT, MUTED, LINE = Color3.fromRGB(242,242,242), Color3.fromRGB(122,122,122), Color3.fromRGB(26,26,26)
+local EASE = TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+local Low = false -- Low Graphics state: when true, tweens become instant
+local function tween(o, props)
+	if Low then
+		for k, v in pairs(props) do o[k] = v end
+	else
+		TweenService:Create(o, EASE, props):Play()
+	end
+end
+
+local function new(class, props, parent)
+	local o = Instance.new(class)
+	for k, v in pairs(props) do o[k] = v end
+	o.Parent = parent
+	return o
+end
+
+-- Theme registry -------------------------------------------------------
+local Theme = { Current = THEMES[1], Items = {}, Hooks = {} }
+function Theme.Register(inst, prop)
+	table.insert(Theme.Items, {inst, prop})
+	inst[prop] = Theme.Current[2]
+end
+function Theme.Apply(t)
+	Theme.Current = t
+	for _, it in ipairs(Theme.Items) do tween(it[1], {[it[2]] = t[2]}) end
+	for _, f in ipairs(Theme.Hooks) do f() end
+	if Theme.OnChange then Theme.OnChange(t) end
+end
+
+-- Window ---------------------------------------------------------------
+local gui = new("ScreenGui", {Name = "OkziAutoBounty", ResetOnSpawn = false, IgnoreGuiInset = true},
+	Players.LocalPlayer:WaitForChild("PlayerGui"))
+
+local win = new("Frame", {
+	Size = UDim2.fromScale(0.478, 0.68), Position = UDim2.fromScale(0.48, 0.52),
+	AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.new(0, 0, 0),
+	BorderSizePixel = 0, Active = true, Draggable = true,
+}, gui)
+new("UICorner", {CornerRadius = UDim.new(0, 16)}, win)
+new("UISizeConstraint", {MinSize = Vector2.new(340, 240), MaxSize = Vector2.new(520, 340)}, win)
+local winStroke = new("UIStroke", {Thickness = 1, Transparency = 0.3}, win)
+Theme.Register(winStroke, "Color")
+
+-- Tab bar --------------------------------------------------------------
+local nav = new("Frame", {Size = UDim2.new(1, -92, 0, 40), Position = UDim2.fromOffset(16, 14),
+	BackgroundTransparency = 1}, win)
+new("UIListLayout", {FillDirection = Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 4)}, nav)
+local line = new("Frame", {Size = UDim2.new(1, -32, 0, 1), Position = UDim2.fromOffset(16, 54),
+	BackgroundColor3 = LINE, BorderSizePixel = 0}, win)
+local bar = new("Frame", {Size = UDim2.fromOffset(60, 2), Position = UDim2.fromOffset(16, 53),
+	BorderSizePixel = 0}, win)
+Theme.Register(bar, "BackgroundColor3")
+
+local pages, tabs = {}, {}
+local NAMES = {"Main", "Settings", "Sever", "Misc", "Theme"}
+
+local function select(name)
+	if Theme.OnTab then Theme.OnTab(name) end
+	for n, p in pairs(pages) do p.Visible = (n == name) end
+	for n, b in pairs(tabs) do tween(b, {TextColor3 = (n == name) and TEXT or MUTED}) end
+	local b = tabs[name]
+	tween(bar, {Position = UDim2.fromOffset(16 + b.AbsolutePosition.X - nav.AbsolutePosition.X, 53),
+		Size = UDim2.fromOffset(b.AbsoluteSize.X, 2)})
+end
+
+for ti, n in ipairs(NAMES) do
+	local b = new("TextButton", {
+		LayoutOrder = ti, Text = n, Font = Enum.Font.Gotham, TextSize = 13, TextColor3 = MUTED,
+		AutoButtonColor = false, BackgroundTransparency = 1,
+		Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X,
+	}, nav)
+	new("UIPadding", {PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8)}, b)
+	tabs[n] = b
+	pages[n] = new("Frame", {Size = UDim2.new(1, -32, 1, -78), Position = UDim2.fromOffset(16, 66),
+		BackgroundTransparency = 1, Visible = false}, win)
+	b.MouseButton1Click:Connect(function() select(n) end)
+end
+
+-- Main / Settings / Sever / Misc: paste your existing code into these pages
+-- pages.Main, pages.Settings, pages.Sever, pages.Misc
+
+-- Theme page -----------------------------------------------------------
+local tp = pages.Theme
+new("TextLabel", {Text = "Theme", Font = Enum.Font.GothamMedium, TextSize = 15, TextColor3 = TEXT,
+	TextXAlignment = Enum.TextXAlignment.Left, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 20)}, tp)
+new("TextLabel", {Text = "Pick an accent.", Font = Enum.Font.Gotham, TextSize = 13, TextColor3 = MUTED,
+	TextXAlignment = Enum.TextXAlignment.Left, BackgroundTransparency = 1,
+	Position = UDim2.fromOffset(0, 22), Size = UDim2.new(1, 0, 0, 18)}, tp)
+
+local grid = new("ScrollingFrame", {Position = UDim2.fromOffset(0, 52), Size = UDim2.new(1, 0, 1, -52),
+	BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 0,
+	CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y}, tp)
+new("UIGridLayout", {CellSize = UDim2.new(1/3, -8, 0, 62), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder}, grid)
+new("UIPadding", {PaddingTop = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4),
+	PaddingBottom = UDim.new(0, 8)}, grid)
+
+local cards = {}
+local function mark(selected)
+	for t, c in pairs(cards) do
+		local on = (t == selected)
+		tween(c.stroke, {Color = on and t[2] or LINE, Transparency = on and 0 or 0})
+		tween(c.glow, {Transparency = on and 0.75 or 1})
+		tween(c.label, {TextColor3 = on and TEXT or MUTED})
+		tween(c.dot, {BackgroundTransparency = on and 0 or 1, Size = on and UDim2.fromOffset(6, 6) or UDim2.fromOffset(2, 2)})
+	end
+end
+
+for ti, t in ipairs(THEMES) do
+	local card = new("TextButton", {LayoutOrder = ti, Text = "", AutoButtonColor = false,
+		BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0}, grid)
+	new("UICorner", {CornerRadius = UDim.new(0, 12)}, card)
+	local stroke = new("UIStroke", {Color = LINE, Thickness = 1}, card)
+	local glow = new("Frame", {Size = UDim2.fromScale(1, 1), BackgroundColor3 = t[2],
+		BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 1}, card)
+	new("UICorner", {CornerRadius = UDim.new(0, 12)}, glow)
+	local pv = new("Frame", {Size = UDim2.new(1, -16, 0, 22), Position = UDim2.fromOffset(8, 7),
+		BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 2}, card)
+	new("UICorner", {CornerRadius = UDim.new(0, 7)}, pv)
+	new("UIGradient", {Color = ColorSequence.new(t[2], t[3]), Rotation = 20}, pv)
+	local label = new("TextLabel", {Text = t[1], Font = Enum.Font.Gotham, TextSize = 12, TextColor3 = MUTED,
+		TextXAlignment = Enum.TextXAlignment.Left, BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(10, 36), Size = UDim2.new(1, -28, 0, 20), ZIndex = 2}, card)
+	local dot = new("Frame", {Size = UDim2.fromOffset(2, 2), AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -10, 0, 46), BackgroundColor3 = t[2], BackgroundTransparency = 1,
+		BorderSizePixel = 0, ZIndex = 2}, card)
+	new("UICorner", {CornerRadius = UDim.new(1, 0)}, dot)
+	cards[t] = {stroke = stroke, glow = glow, label = label, dot = dot}
+
+	card.MouseEnter:Connect(function() if Theme.Current ~= t then tween(stroke, {Color = Color3.fromRGB(44,44,44)}) end end)
+	card.MouseLeave:Connect(function() if Theme.Current ~= t then tween(stroke, {Color = LINE}) end end)
+	card.MouseButton1Click:Connect(function() Theme.Apply(t); mark(t) end)
+end
+
+-- Misc: Low graphics + Custom font -----------------------------------
+-- Optional: set your Cheeky Rabbit font here, e.g. Font.new("rbxassetid://YOUR_FONT_FAMILY_ID")
+-- (Cheeky Rabbit is not a built-in Roblox font. Until set, it falls back to FredokaOne.)
+local CHEEKY_RABBIT = nil
+
+local FONTS = {
+	{"Cheeky Rabbit",    CHEEKY_RABBIT or Font.fromEnum(Enum.Font.FredokaOne)},
+	{"Arcade",           Font.fromEnum(Enum.Font.Arcade)},
+	{"Permanent Marker", Font.fromEnum(Enum.Font.PermanentMarker)},
+	{"Bangers",          Font.fromEnum(Enum.Font.Bangers)},
+	{"Creepster",        Font.fromEnum(Enum.Font.Creepster)},
+	{"Luckiest Guy",     Font.fromEnum(Enum.Font.LuckiestGuy)},
+	{"Indie Flower",     Font.fromEnum(Enum.Font.IndieFlower)},
+	{"Patrick Hand",     Font.fromEnum(Enum.Font.PatrickHand)},
+	{"Special Elite",    Font.fromEnum(Enum.Font.SpecialElite)},
+	{"Michroma",         Font.fromEnum(Enum.Font.Michroma)},
+	{"Jura",             Font.fromEnum(Enum.Font.Jura)},
+	{"Sci-Fi",           Font.fromEnum(Enum.Font.SciFi)},
+	{"Fantasy",          Font.fromEnum(Enum.Font.Fantasy)},
+	{"Cartoon",          Font.fromEnum(Enum.Font.Cartoon)},
+	{"Code",             Font.fromEnum(Enum.Font.Code)},
+}
+
+-- Persistence (works where writefile/readfile exist; otherwise lasts for the session)
+local HttpService = game:GetService("HttpService")
+local FILE = "ThemeUI_settings.json"
+local S = {low = false, fontOn = false, font = FONTS[1][1], theme = "Default", tab = "Main", pos = {0.48, 0, 0.52, 0}, autoSave = true, autoExec = false, orb = {0.12, 0.317}, ab = {}}
+local canFS = typeof(isfile) == "function" and typeof(readfile) == "function" and typeof(writefile) == "function"
+if canFS and isfile(FILE) then
+	local ok, d = pcall(function() return HttpService:JSONDecode(readfile(FILE)) end)
+	if ok and type(d) == "table" then
+		for k in pairs(S) do if d[k] ~= nil then S[k] = d[k] end end
+	end
+end
+local function save()
+	if not canFS then return end
+	-- Auto save off: only remember that choice (and auto execute), nothing else
+	local data = S.autoSave and S or {autoSave = false, autoExec = S.autoExec}
+	pcall(writefile, FILE, HttpService:JSONEncode(data))
+end
+
+-- Auto execute: put the code that loads this UI here, e.g.
+-- loadstring(game:HttpGet("https://your.url/script.lua"))()
+local AUTOEXEC_SOURCE = [[ ]]
+local AUTOEXEC_FILE = "autoexec/ThemeUI.lua"
+local function applyAutoExec()
+	if AUTOEXEC_SOURCE:match("^%s*$") then return end
+	if S.autoExec then
+		if typeof(queue_on_teleport) == "function" then pcall(queue_on_teleport, AUTOEXEC_SOURCE) end
+		if canFS then
+			pcall(function()
+				if typeof(isfolder) == "function" and not isfolder("autoexec") then makefolder("autoexec") end
+				writefile(AUTOEXEC_FILE, AUTOEXEC_SOURCE)
+			end)
+		end
+	elseif canFS and typeof(delfile) == "function" and isfile(AUTOEXEC_FILE) then
+		pcall(delfile, AUTOEXEC_FILE)
+	end
+end
+
+local function face()
+	for _, f in ipairs(FONTS) do if f[1] == S.font then return f[2] end end
+	return FONTS[1][2]
+end
+
+-- Font tracking: remember each label's default font so it can be restored exactly
+local defaults = setmetatable({}, {__mode = "k"})
+local function track(o)
+	if defaults[o] ~= nil then return end
+	if (o:IsA("TextLabel") or o:IsA("TextButton")) and not o:GetAttribute("KeepFont") then
+		defaults[o] = o.FontFace
+		if S.fontOn then o.FontFace = face() end
+	end
+end
+win.DescendantAdded:Connect(function(o) task.defer(track, o) end)
+for _, o in ipairs(win:GetDescendants()) do track(o) end
+
+local function applyFont()
+	for o, df in pairs(defaults) do
+		if o.Parent then o.FontFace = S.fontOn and face() or df end
+	end
+end
+local function applyLow()
+	Low = S.low
+	for _, c in pairs(cards) do c.glow.Visible = not Low end
+	if Theme.OnLow then Theme.OnLow() end
+end
+
+-- ===== Okzi Auto Bounty: Main / Settings / Sever pages + HUD =======================
+-- This is the UI only. Your game logic plugs in through Okzi.OnAction and reads Okzi.State.
+--   Okzi.State.<key>   current value of every control (saved by Auto save)
+--   Okzi.OnAction(d)   called on every change: d.type = "toggle" | "set" | "select" | "run" | "hop"
+--                      d.key / d.value, hop also has d.region, d.players, d.tween
+--   Okzi.SetHUD{earn=, all=, perHour=, kills=, target=, plus=}   update the HUD numbers
+local Okzi = {Alive = true, Conns = {}, HUD = {}, OnAction = function(d) end}
+S.ab = type(S.ab) == "table" and S.ab or {}
+Okzi.State = S.ab
+
+do
+	local UIS = game:GetService("UserInputService")
+	local BLACK, order, folds = Color3.new(0, 0, 0), 0, {}
+	local function nxt() order += 1; return order end
+	local function emit(d) pcall(Okzi.OnAction, d) end
+	local function isPtr(i) return i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch end
+	local function round(o, r) new("UICorner", {CornerRadius = UDim.new(0, r)}, o) end
+	local function text(parent, t, font, size, color, props)
+		local o = new("TextLabel", {Text = t, Font = font, TextSize = size, TextColor3 = color,
+			BackgroundTransparency = 1, TextXAlignment = Enum.TextXAlignment.Left}, parent)
+		for k, v in pairs(props or {}) do o[k] = v end
+		return o
+	end
+
+	local function newPage(name)
+		local sc = new("ScrollingFrame", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0,
+			ScrollBarThickness = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y}, pages[name])
+		new("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 2)}, sc)
+		return sc
+	end
+	local function lbl(parent, t)
+		text(parent, t, Enum.Font.GothamMedium, 12, TEXT, {Size = UDim2.new(1, 0, 0, 26), LayoutOrder = nxt()})
+	end
+	local function fold(parent, key)
+		local f = new("Frame", {BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y, Visible = S.ab[key] == true, LayoutOrder = nxt()}, parent)
+		new("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder}, f)
+		new("UIPadding", {PaddingLeft = UDim.new(0, 12)}, f)
+		folds[key] = f
+		return f
+	end
+
+	local function toggle(parent, key, title, sub, default)
+		if S.ab[key] == nil then S.ab[key] = default end
+		local row = new("TextButton", {Text = "", AutoButtonColor = false, BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = nxt()}, parent)
+		new("UIPadding", {PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5)}, row)
+		local tx = new("Frame", {BackgroundTransparency = 1, Size = UDim2.new(1, -52, 0, 0), AutomaticSize = Enum.AutomaticSize.Y}, row)
+		new("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder}, tx)
+		text(tx, title, Enum.Font.GothamMedium, 13, TEXT, {Size = UDim2.new(1, 0, 0, 18), LayoutOrder = 1})
+		if sub then
+			text(tx, sub, Enum.Font.Gotham, 11, MUTED, {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+				TextWrapped = true, LayoutOrder = 2})
+		end
+		local trk = new("Frame", {AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -4, 0.5, 0),
+			Size = UDim2.fromOffset(36, 20), BackgroundColor3 = BLACK, BorderSizePixel = 0}, row)
+		round(trk, 10)
+		local st = new("UIStroke", {Thickness = 1, Color = LINE}, trk)
+		local knob = new("Frame", {AnchorPoint = Vector2.new(0, 0.5), Size = UDim2.fromOffset(12, 12),
+			Position = UDim2.new(0, 4, 0.5, 0), BackgroundColor3 = MUTED, BorderSizePixel = 0}, trk)
+		round(knob, 6)
+		local function paint()
+			local on = S.ab[key] == true
+			tween(st, {Color = on and Theme.Current[2] or LINE})
+			tween(knob, {Position = UDim2.new(0, on and 20 or 4, 0.5, 0), BackgroundColor3 = on and Theme.Current[2] or MUTED})
+		end
+		row.MouseButton1Click:Connect(function()
+			local v = not S.ab[key]
+			S.ab[key] = v
+			if folds[key] then folds[key].Visible = v end
+			paint(); emit({type = "toggle", key = key, value = v}); save()
+		end)
+		table.insert(Theme.Hooks, paint)
+		paint()
+	end
+
+	local function slider(parent, key, title, lo, hi, step, default, fmt)
+		if S.ab[key] == nil then S.ab[key] = default end
+		local w = new("Frame", {BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 40), LayoutOrder = nxt()}, parent)
+		text(w, title, Enum.Font.Gotham, 12, MUTED, {Size = UDim2.new(1, -70, 0, 16)})
+		local val = text(w, "", Enum.Font.GothamMedium, 12, TEXT, {TextXAlignment = Enum.TextXAlignment.Right,
+			AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(70, 16)})
+		Theme.Register(val, "TextColor3")
+		local trk = new("Frame", {Position = UDim2.new(0, 0, 0, 26), Size = UDim2.new(1, 0, 0, 4),
+			BackgroundColor3 = LINE, BorderSizePixel = 0}, w)
+		round(trk, 2)
+		local fill = new("Frame", {Size = UDim2.fromScale(0, 1), BorderSizePixel = 0}, trk)
+		round(fill, 2)
+		Theme.Register(fill, "BackgroundColor3")
+		local hit = new("TextButton", {Text = "", BackgroundTransparency = 1, Position = UDim2.new(0, 0, 0, 16),
+			Size = UDim2.new(1, 0, 0, 24)}, w)
+		local function paint()
+			local v = S.ab[key]
+			fill.Size = UDim2.fromScale((v - lo) / (hi - lo), 1)
+			val.Text = string.format(fmt, v)
+		end
+		local function setFrom(x)
+			local t = math.clamp((x - trk.AbsolutePosition.X) / math.max(trk.AbsoluteSize.X, 1), 0, 1)
+			local v = math.floor((lo + t * (hi - lo)) / step + 0.5) * step
+			v = math.clamp(tonumber(string.format("%.3f", v)), lo, hi)
+			if v == S.ab[key] then return end
+			S.ab[key] = v; paint(); emit({type = "set", key = key, value = v}); save()
+		end
+		local dragging = false
+		hit.InputBegan:Connect(function(i) if isPtr(i) then dragging = true; setFrom(i.Position.X) end end)
+		table.insert(Okzi.Conns, UIS.InputChanged:Connect(function(i)
+			if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
+				setFrom(i.Position.X)
+			end
+		end))
+		table.insert(Okzi.Conns, UIS.InputEnded:Connect(function(i) if isPtr(i) then dragging = false end end))
+		paint()
+	end
+
+	local function dropdown(parent, key, items, default, placeholder)
+		if default ~= nil and S.ab[key] == nil then S.ab[key] = default end
+		local w = new("Frame", {BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = nxt()}, parent)
+		new("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 4)}, w)
+		local head = new("TextButton", {Text = "", AutoButtonColor = false, BackgroundColor3 = BLACK,
+			BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 32), LayoutOrder = 1}, w)
+		round(head, 10)
+		local hs = new("UIStroke", {Color = LINE, Thickness = 1}, head)
+		local nm = text(head, "", Enum.Font.Gotham, 13, TEXT, {Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -36, 1, 0)})
+		local arrow = text(head, ">", Enum.Font.GothamBold, 12, MUTED, {TextXAlignment = Enum.TextXAlignment.Center,
+			AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(14, 14), Rotation = 90})
+		arrow:SetAttribute("KeepFont", true)
+		local list = new("Frame", {BackgroundColor3 = BLACK, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y, Visible = false, LayoutOrder = 2}, w)
+		round(list, 10)
+		new("UIStroke", {Color = LINE, Thickness = 1}, list)
+		new("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder}, list)
+		local btns = {}
+		local function paint()
+			nm.Text = S.ab[key] or placeholder or "Select"
+			for n, b in pairs(btns) do b.TextColor3 = (n == S.ab[key]) and Theme.Current[2] or MUTED end
+			hs.Color = list.Visible and Theme.Current[2] or LINE
+		end
+		for i, n in ipairs(items) do
+			local b = new("TextButton", {Text = n, Font = Enum.Font.Gotham, TextSize = 13, TextColor3 = MUTED,
+				AutoButtonColor = false, BackgroundTransparency = 1, TextXAlignment = Enum.TextXAlignment.Left,
+				Size = UDim2.new(1, 0, 0, 28), LayoutOrder = i}, list)
+			new("UIPadding", {PaddingLeft = UDim.new(0, 12)}, b)
+			btns[n] = b
+			b.MouseButton1Click:Connect(function()
+				S.ab[key] = n; list.Visible = fal
